@@ -9,6 +9,7 @@ export type CaseStatus =
   | 'fitting'
   | 'on-loan'
   | 'returning'
+  | 'tour-review'
   | 'closed'
   | 'cancelled';
 export type AssetStatus =
@@ -17,8 +18,55 @@ export type AssetStatus =
   | 'on-loan'
   | 'inspection'
   | 'maintenance'
+  | 'quarantine'
   | 'retired';
 export type SlotStatus = 'available' | 'held' | 'used' | 'cancelled';
+
+export type TourBatchStatus = 'receiving' | 'settled';
+export type TourSheetKind = 'original' | 'correction';
+export type TourFormStatus =
+  | 'waiting-pair'
+  | 'form-accepted'
+  | 'review'
+  | 'follow-up'
+  | 'disposed-handover'
+  | 'disposed-reinspect'
+  | 'rejected'
+  | 'followup-confirmed'
+  | 'followup-recheck';
+export type TourGearStatus =
+  | 'out'
+  | 'returned'
+  | 'counted-pass'
+  | 'counted-fail'
+  | 'await-handover'
+  | 'inspection'
+  | 'quarantine';
+export type TourFindingSeverity = 'block' | 'info';
+export type TourFindingCode =
+  | 'missing-original'
+  | 'duplicate-divergence'
+  | 'duplicate-delivery'
+  | 'case-mismatch'
+  | 'case-not-arranged'
+  | 'equipment-different'
+  | 'equipment-not-registered'
+  | 'window-outside'
+  | 'specialist-out-of-scope'
+  | 'fit-scope'
+  | 'gear-count-failed'
+  | 'gear-damaged'
+  | 'withdrawal-open'
+  | 'follow-up-required';
+
+export interface TourFinding {
+  readonly code: TourFindingCode;
+  readonly message: string;
+  readonly severity: TourFindingSeverity;
+  readonly expected?: string;
+  readonly observed?: string;
+  readonly sheetId?: string;
+}
 
 export interface Actor {
   readonly id: string;
@@ -60,6 +108,8 @@ export interface Fitting {
   readonly at: string;
   readonly satisfactory: boolean;
   readonly evidence: string;
+  readonly source?: 'desk' | 'tour-form';
+  readonly tourFormId?: string;
 }
 
 export interface Handover {
@@ -136,6 +186,101 @@ export interface EventMeta {
   readonly assetId?: string;
   readonly slotId?: string;
   readonly reason?: string;
+  readonly batchId?: string;
+  readonly formId?: string;
+  readonly gearId?: string;
+  readonly decision?: string;
+}
+
+export interface TourBatch {
+  readonly id: string;
+  readonly station: string;
+  readonly group: string;
+  readonly team?: string;
+  readonly status: TourBatchStatus;
+  readonly caseIds: readonly string[];
+  readonly specialistScope: readonly string[];
+  readonly departedAt?: string;
+  readonly note?: string;
+  readonly version: number;
+  readonly openedAt: string;
+  readonly openedBy: string;
+  readonly settledAt?: string;
+  readonly settledBy?: string;
+}
+
+export interface TourFormFacts {
+  readonly caseId: string;
+  readonly specialist: string;
+  readonly fittedAt: string;
+  readonly serial: string;
+  readonly satisfactory: boolean;
+  readonly evidence: string;
+  readonly profile?: FitProfile;
+}
+
+export interface TourFormSheet {
+  readonly sheetId: string;
+  readonly kind: TourSheetKind;
+  readonly revision: number;
+  readonly receivedAt: string;
+  readonly receivedBy: string;
+  readonly fingerprint: string;
+  readonly facts: TourFormFacts;
+  readonly duplicate?: boolean;
+  readonly note?: string;
+}
+
+export interface TourDuplicateDelivery {
+  readonly sheetId: string;
+  readonly receivedAt: string;
+  readonly receivedBy: string;
+  readonly sameAsSheetId: string;
+}
+
+export interface TourFormPair {
+  readonly id: string;
+  readonly station: string;
+  readonly batchId: string;
+  readonly group: string;
+  readonly caseId: string;
+  readonly version: number;
+  readonly status: TourFormStatus;
+  readonly sheets: readonly TourFormSheet[];
+  readonly duplicates: readonly TourDuplicateDelivery[];
+  readonly findings: readonly TourFinding[];
+  readonly classification?: 'original' | 'supplement' | 'duplicate' | 'change' | 'conflict';
+  readonly basisSheetId?: string;
+  readonly decision?: 'accept' | 'reject' | 'uphold' | 'recheck';
+  readonly decisionNote?: string;
+  readonly reviewedBy?: string;
+  readonly reviewedAt?: string;
+  readonly updatedAt: string;
+}
+
+export interface TourGear {
+  readonly id: string;
+  readonly station: string;
+  readonly batchId: string;
+  readonly group: string;
+  readonly assetId: string;
+  readonly serial: string;
+  readonly caseId?: string;
+  readonly status: TourGearStatus;
+  readonly version: number;
+  readonly registeredAt: string;
+  readonly returnedAt?: string;
+  readonly returnedBy?: string;
+  readonly condition?: 'clear' | 'damaged' | 'unknown';
+  readonly countPassed?: boolean;
+  readonly countedAt?: string;
+  readonly countedBy?: string;
+  readonly countNote?: string;
+  readonly note?: string;
+  readonly dispositionAt?: string;
+  readonly dispositionNote?: string;
+  readonly quarantineReason?: 'review' | 'count-failed' | 'damaged' | 'withdrawal';
+  readonly withdrawalCode?: string;
 }
 
 export interface Audit {
@@ -149,7 +294,10 @@ export interface Audit {
 export type Change =
   | {readonly kind: 'case'; readonly value: CaseRecord}
   | {readonly kind: 'asset'; readonly value: Asset}
-  | {readonly kind: 'slot'; readonly value: Slot};
+  | {readonly kind: 'slot'; readonly value: Slot}
+  | {readonly kind: 'batch'; readonly value: TourBatch}
+  | {readonly kind: 'formPair'; readonly value: TourFormPair}
+  | {readonly kind: 'tourGear'; readonly value: TourGear};
 
 export interface ChangeSet {
   readonly changes: readonly Change[];

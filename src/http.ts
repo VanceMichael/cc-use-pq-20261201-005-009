@@ -9,6 +9,7 @@ import type {JournalStore} from './state.js';
 import {allocationWorklist, assetHistory, exceptionDesk, stationActivity} from './reporting.js';
 import {inventoryCapacity, previewSchedule} from './schedule.js';
 import {custodyDesk, receiptLookup} from './custody.js';
+import {tourBatchDetail, tourBatches, tourDesk, tourExceptions, tourFormLookup} from './touring.js';
 
 interface StaffEntry {
   readonly hash: Buffer;
@@ -136,7 +137,8 @@ function singleParameter(url: URL, field: string): string | undefined {
 function getRoute(store: JournalStore, actor: Actor, url: URL, now: string): unknown {
   const view = store.read();
   if (url.pathname === '/desk') {
-    return {station: actor.station, asOf: now, sequence: view.sequence, items: workQueue(view, actor, now)};
+    return {station: actor.station, asOf: now, sequence: view.sequence, items: workQueue(view, actor, now),
+      tour: tourDesk(view, actor, now)};
   }
   if (url.pathname === '/stock') {
     return {station: actor.station, sequence: view.sequence, items: stationInventory(view, actor)};
@@ -157,7 +159,26 @@ function getRoute(store: JournalStore, actor: Actor, url: URL, now: string): unk
     return {sequence: view.sequence, from, until, items: stationCalendar(view, actor, from, until)};
   }
   if (url.pathname === '/exceptions') {
-    return exceptionDesk(view, actor, now);
+    return {...exceptionDesk(view, actor, now), tour: tourExceptions(view, actor, now)};
+  }
+  if (url.pathname === '/tour/desk' || url.pathname === '/tour-desk' ||
+    url.pathname === '/tour/todos' || url.pathname === '/tour-todos') {
+    return tourDesk(view, actor, now);
+  }
+  if (url.pathname === '/tour/batches' || url.pathname === '/tour-batches' ||
+    url.pathname === '/tour/packages' || url.pathname === '/tour-packages') {
+    const group = singleParameter(url, 'group');
+    return {station: actor.station, sequence: view.sequence, items: tourBatches(view, actor, group)};
+  }
+  const tourBatch = /^\/tour(?:-batches|\/batches|-packages|\/packages)\/([^/]+)$/.exec(url.pathname);
+  if (tourBatch?.[1]) {
+    const id = key({id: tourBatch[1]}, 'id');
+    return tourBatchDetail(view, actor, id);
+  }
+  const tourForm = /^\/tour(?:-forms|\/forms|\/form|-sheets|\/sheets)\/([^/]+)$/.exec(url.pathname);
+  if (tourForm?.[1]) {
+    const id = key({id: tourForm[1]}, 'id');
+    return tourFormLookup(view, actor, id);
   }
   if (url.pathname === '/custody') {
     return custodyDesk(view, actor, now);

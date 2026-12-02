@@ -8,6 +8,10 @@ import {assetAt, caseAt, JournalStore, slotAt} from './state.js';
 import type {Pending, View} from './state.js';
 import {correctCase, expire, withdrawAsset, clearWithdrawal, redirect, cancelFitting} from './exceptions.js';
 import {checkReceipt, custodyTime} from './custody.js';
+import {
+  openTourBatch, receiveTourForm, receiveTourGear, countTourGear,
+  resolveTourReview, reconcileTourBatch, settleTourBatch,
+} from './touring.js';
 
 export function audit(cx: CommandContext, action: string, metadata: EventMeta): Audit {
   return {action, actor: cx.actor.id, station: cx.actor.station, at: cx.now, metadata};
@@ -398,6 +402,51 @@ export const commands = {
   openCase, assess, registerAsset, inspect, sendToInspection, retire, addSlot, cancelSlot,
   reserve, release, fit, handover, acceptReturn, clearReturn, cancelCase,
   correctCase, expire, withdrawAsset, clearWithdrawal, redirect, cancelFitting,
+  // 巡回试配批件：接收、配对、核查与处置
+  openTourBatch,
+  createTourBatch: openTourBatch,
+  registerTourBatch: openTourBatch,
+  startTourBatch: openTourBatch,
+  openBatch: openTourBatch,
+  openTourPackage: openTourBatch,
+  createTourPackage: openTourBatch,
+  registerTourPackage: openTourBatch,
+  receiveTourForm,
+  acceptTourForm: receiveTourForm,
+  receiveForm: receiveTourForm,
+  submitTourForm: receiveTourForm,
+  recordTourForm: receiveTourForm,
+  deliverTourForm: receiveTourForm,
+  addTourForm: receiveTourForm,
+  registerTourForm: receiveTourForm,
+  receiveTourSheet: receiveTourForm,
+  submitTourSheet: receiveTourForm,
+  acceptTourSheet: receiveTourForm,
+  receiveTourGear,
+  acceptTourGear: receiveTourGear,
+  receiveGear: receiveTourGear,
+  returnTourGear: receiveTourGear,
+  confirmTourGear: receiveTourGear,
+  receiveTourEquipment: receiveTourGear,
+  countTourGear,
+  countGear: countTourGear,
+  clearTourGear: countTourGear,
+  checkTourGear: countTourGear,
+  inventoryTourGear: countTourGear,
+  resolveTourReview,
+  reviewTourForm: resolveTourReview,
+  verifyTourForm: resolveTourReview,
+  resolveTourForm: resolveTourReview,
+  adjudicateTourReview: resolveTourReview,
+  reconcileTourBatch,
+  reconcileBatch: reconcileTourBatch,
+  processTourBatch: reconcileTourBatch,
+  disposeTourBatch: reconcileTourBatch,
+  applyTourForm: reconcileTourBatch,
+  pairTourForm: reconcileTourBatch,
+  settleTourBatch,
+  closeTourBatch: settleTourBatch,
+  completeTourBatch: settleTourBatch,
 };
 
 export type Command = keyof typeof commands;

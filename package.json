@@ -8,7 +8,8 @@
     "build": "node ./node_modules/typescript/bin/tsc --project tsconfig.json",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "start": "node dist/src/main.js",
-    "accept": "node dist/src/acceptance.js"
+    "accept": "node dist/src/acceptance.js",
+    "accept:tour": "node dist/src/tourAcceptance.js"
   },
   "devDependencies": {
     "@types/node": "22.15.3",

@@ -152,6 +152,9 @@ function inspectionTask(item: Asset): InspectionTask | undefined {
     return {id: item.id, serial: item.serial, caseId: item.caseId,
       reason: item.caseId ? 'withdrawn-awaiting-return' : 'withdrawn-awaiting-clearance'};
   }
+  if (item.status === 'quarantine') {
+    return {id: item.id, serial: item.serial, caseId: item.caseId, reason: 'tour-quarantine'};
+  }
   if (item.status === 'inspection') {
     return {id: item.id, serial: item.serial, caseId: item.caseId,
       reason: item.caseId ? 'inspect-return' : 'inspect-stock'};

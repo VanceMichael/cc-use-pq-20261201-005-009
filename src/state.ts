@@ -1,7 +1,7 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
 import {dirname} from 'node:path';
-import type {Actor, Asset, Audit, CaseRecord, ChangeSet, Result, Slot} from './contracts.js';
+import type {Actor, Asset, Audit, CaseRecord, ChangeSet, Result, Slot, TourBatch, TourFormPair, TourGear} from './contracts.js';
 import {DeskError, fail, present} from './contracts.js';
 
 export interface View {
@@ -9,6 +9,9 @@ export interface View {
   readonly cases: ReadonlyMap<string, CaseRecord>;
   readonly assets: ReadonlyMap<string, Asset>;
   readonly slots: ReadonlyMap<string, Slot>;
+  readonly batches: ReadonlyMap<string, TourBatch>;
+  readonly formPairs: ReadonlyMap<string, TourFormPair>;
+  readonly tourGear: ReadonlyMap<string, TourGear>;
   readonly audits: readonly TraceEntry[];
 }
 
@@ -66,7 +69,10 @@ function receiptKey(actor: Actor, key: string): string {
 }
 
 function empty(): View {
-  return {sequence: 0, cases: new Map(), assets: new Map(), slots: new Map(), audits: []};
+  return {
+    sequence: 0, cases: new Map(), assets: new Map(), slots: new Map(),
+    batches: new Map(), formPairs: new Map(), tourGear: new Map(), audits: [],
+  };
 }
 
 function advanced<T extends {id: string; version: number}>(
@@ -103,14 +109,24 @@ function validateLinks(view: View): void {
     if (asset.caseId !== item.id || slot.caseId !== item.id) {
       throw new Error('Allocation points to unrelated records: ' + item.id);
     }
-    const assetByCase: Record<string, string> = {
+    const assetByCase: Record<string, Asset['status']> = {
       reserved: 'held', fitting: 'held', 'on-loan': 'on-loan', returning: 'inspection',
+      'tour-review': 'quarantine',
     };
     if (asset.status !== assetByCase[item.status]) {
       throw new Error('Asset and case disagree: ' + item.id);
     }
-    if (slot.status !== (item.status === 'reserved' ? 'held' : 'used')) {
-      throw new Error('Appointment and case disagree: ' + item.id);
+    if (item.status === 'tour-review') {
+      // Review can open while the appointment is still held (flagged from
+      // reserved) or after a prior tour fitting consumed the slot.
+      if (slot.status !== 'held' && slot.status !== 'used') {
+        throw new Error('Appointment and case disagree: ' + item.id);
+      }
+    } else {
+      const expectedSlot = item.status === 'reserved' ? 'held' : 'used';
+      if (slot.status !== expectedSlot) {
+        throw new Error('Appointment and case disagree: ' + item.id);
+      }
     }
   }
   for (const asset of view.assets.values()) {
@@ -140,6 +156,9 @@ function apply(view: View, entry: Commit): View {
   const cases = new Map(view.cases);
   const assets = new Map(view.assets);
   const slots = new Map(view.slots);
+  const batches = new Map(view.batches);
+  const formPairs = new Map(view.formPairs);
+  const tourGear = new Map(view.tourGear);
   for (const change of entry.changes) {
     switch (change.kind) {
       case 'case':
@@ -151,12 +170,21 @@ function apply(view: View, entry: Commit): View {
       case 'slot':
         advanced(slots, change.value);
         break;
+      case 'batch':
+        advanced(batches, change.value);
+        break;
+      case 'formPair':
+        advanced(formPairs, change.value);
+        break;
+      case 'tourGear':
+        advanced(tourGear, change.value);
+        break;
       default:
         throw new Error('Unsupported journal record type');
     }
   }
   const audits = [...view.audits, ...entry.audits.map(audit => ({...audit, sequence: entry.sequence}))];
-  const next = {sequence: entry.sequence, cases, assets, slots, audits};
+  const next = {sequence: entry.sequence, cases, assets, slots, batches, formPairs, tourGear, audits};
   validateLinks(next);
   return next;
 }

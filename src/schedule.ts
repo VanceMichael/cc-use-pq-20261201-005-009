@@ -139,6 +139,7 @@ interface InventoryBand {
   onLoan: number;
   inInspection: number;
   inMaintenance: number;
+  quarantined: number;
   unavailableByNotice: number;
 }
 
@@ -159,6 +160,9 @@ function byStage(asset: Asset, row: InventoryBand): void {
     case 'maintenance':
       row.inMaintenance += 1;
       break;
+    case 'quarantine':
+      row.quarantined += 1;
+      break;
   }
   if (asset.withdrawal) {
     row.unavailableByNotice += 1;
@@ -176,7 +180,7 @@ export function inventoryCapacity(view: View, actor: Actor) {
     if (!row) {
       row = {
         kind: asset.kind, available: 0, held: 0, onLoan: 0, inInspection: 0,
-        inMaintenance: 0, unavailableByNotice: 0,
+        inMaintenance: 0, quarantined: 0, unavailableByNotice: 0,
       };
       byKind.set(asset.kind, row);
     }
